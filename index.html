@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>간호사 3교대 근무 스케줄러</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --bg2: #f7f7f5;
+    --bg3: #f0efed;
+    --text: #1a1a1a;
+    --text2: #6b6b6b;
+    --text3: #999;
+    --border: rgba(0,0,0,0.1);
+    --border2: rgba(0,0,0,0.2);
+    --accent: #2563eb;
+    --accent-bg: #eff6ff;
+    --day-bg: #dbeafe; --day-text: #1e40af;
+    --eve-bg: #fef3c7; --eve-text: #92400e;
+    --night-bg: #e8e5fc; --night-text: #5b21b6;
+    --off-bg: #f3f4f6; --off-text: #6b7280;
+    --danger: #ef4444; --danger-bg: #fef2f2;
+    --success: #22c55e;
+    --radius: 10px;
+    --radius-sm: 6px;
+    --font: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1a1a;
+      --bg2: #242424;
+      --bg3: #2e2e2e;
+      --text: #e8e8e8;
+      --text2: #999;
+      --text3: #666;
+      --border: rgba(255,255,255,0.1);
+      --border2: rgba(255,255,255,0.2);
+      --accent: #60a5fa;
+      --accent-bg: #1e3a5f;
+      --day-bg: #1e3a5f; --day-text: #93c5fd;
+      --eve-bg: #422006; --eve-text: #fcd34d;
+      --night-bg: #2e1065; --night-text: #c4b5fd;
+      --off-bg: #374151; --off-text: #9ca3af;
+      --danger: #f87171; --danger-bg: #450a0a;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font); background: var(--bg2); color: var(--text); min-height: 100vh; }
+
+  .header { background: var(--bg); border-bottom: 1px solid var(--border); padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 10; }
+  .header h1 { font-size: 18px; font-weight: 600; }
+  .header-sub { font-size: 12px; color: var(--text2); }
+
+  .container { max-width: 1100px; margin: 0 auto; padding: 20px; }
+
+  .tabs { display: flex; gap: 4px; background: var(--bg3); border-radius: var(--radius); padding: 4px; margin-bottom: 20px; }
+  .tab { flex: 1; padding: 10px 16px; font-size: 13px; cursor: pointer; border: none; background: none; color: var(--text2); border-radius: var(--radius-sm); font-family: var(--font); font-weight: 500; transition: all 0.15s; }
+  .tab.active { background: var(--bg); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .tab:hover:not(.active) { color: var(--text); }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .card { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+  .card-title { font-size: 13px; font-weight: 600; color: var(--text2); margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+  .setting-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+  .setting-row:last-child { border-bottom: none; }
+  .setting-label { color: var(--text); }
+  .setting-fixed { font-size: 12px; color: var(--text3); background: var(--bg3); padding: 4px 10px; border-radius: 999px; }
+  .setting-ctrl { display: flex; align-items: center; gap: 8px; }
+  .setting-ctrl input[type=range] { width: 100px; accent-color: var(--accent); }
+  .setting-val { font-size: 13px; font-weight: 600; min-width: 55px; text-align: right; }
+
+  .nurse-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--radius-sm); cursor: pointer; transition: background 0.1s; border-bottom: 1px solid var(--border); }
+  .nurse-item:last-of-type { border-bottom: none; }
+  .nurse-item:hover { background: var(--bg2); }
+  .nurse-item.selected { background: var(--accent-bg); }
+  .nurse-avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--accent-bg); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; color: var(--accent); flex-shrink: 0; }
+  .nurse-info { flex: 1; min-width: 0; }
+  .nurse-name { font-size: 14px; font-weight: 500; }
+  .nurse-meta { font-size: 11px; color: var(--text2); margin-top: 2px; }
+  .nurse-badges { display: flex; gap: 4px; flex-shrink: 0; }
+  .badge { font-size: 10px; padding: 3px 8px; border-radius: 999px; font-weight: 500; }
+  .badge-all { background: var(--day-bg); color: var(--day-text); }
+  .badge-nn { background: var(--danger-bg); color: var(--danger); }
+  .badge-do { background: var(--off-bg); color: var(--off-text); }
+  .rm-btn { background: none; border: none; cursor: pointer; color: var(--text3); font-size: 16px; padding: 4px; border-radius: 4px; }
+  .rm-btn:hover { color: var(--danger); background: var(--danger-bg); }
+
+  .add-bar { display: flex; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); margin-top: 8px; }
+  .add-bar input, .add-bar select { font-size: 13px; padding: 8px 12px; border: 1px solid var(--border2); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-family: var(--font); }
+  .add-bar input { flex: 1; }
+  .btn { font-size: 13px; padding: 8px 14px; border: 1px solid var(--border2); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); cursor: pointer; font-family: var(--font); font-weight: 500; transition: all 0.1s; }
+  .btn:hover { background: var(--bg3); }
+  .btn-primary { background: var(--accent); color: white; border-color: var(--accent); }
+  .btn-primary:hover { opacity: 0.9; background: var(--accent); }
+
+  .detail-panel { background: var(--bg); border: 1px solid var(--accent); border-radius: var(--radius); padding: 20px; margin-top: 16px; }
+  .dp-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+  .dp-title { font-size: 16px; font-weight: 600; }
+  .dp-close { background: none; border: none; cursor: pointer; color: var(--text2); font-size: 20px; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  .dp-close:hover { background: var(--bg3); }
+  .dp-section { margin-bottom: 16px; }
+  .dp-section:last-child { margin-bottom: 0; }
+  .dp-label { font-size: 12px; font-weight: 600; color: var(--text2); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.3px; }
+
+  .toggle { position: relative; width: 40px; height: 22px; border-radius: 11px; background: var(--bg3); border: 1px solid var(--border2); cursor: pointer; transition: all 0.2s; flex-shrink: 0; }
+  .toggle.on { background: var(--success); border-color: var(--success); }
+  .toggle::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: white; transition: transform 0.2s; box-shadow: 0 1px 2px rgba(0,0,0,0.15); }
+  .toggle.on::after { transform: translateX(18px); }
+
+  .tag { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 4px 10px; border-radius: 999px; background: var(--bg2); border: 1px solid var(--border); margin: 3px; }
+  .tag button { background: none; border: none; cursor: pointer; font-size: 14px; color: var(--text3); padding: 0; line-height: 1; }
+  .tag button:hover { color: var(--danger); }
+  .date-add { display: flex; gap: 6px; margin-top: 8px; }
+  .date-add input { font-size: 12px; padding: 6px 10px; border: 1px solid var(--border2); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-family: var(--font); }
+
+  .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .stat { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+  .stat-label { font-size: 11px; color: var(--text2); font-weight: 500; }
+  .stat-val { font-size: 22px; font-weight: 600; margin-top: 4px; }
+
+  .cal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .cal-nav { display: flex; align-items: center; gap: 8px; }
+  .cal-nav button { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; }
+  .cal-title { font-size: 16px; font-weight: 600; }
+  .legend { display: flex; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text2); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 3px; }
+
+  .cal-table { width: 100%; border-collapse: collapse; font-size: 11px; table-layout: fixed; }
+  .cal-table th { padding: 6px 4px; text-align: center; color: var(--text2); font-weight: 500; font-size: 12px; border-bottom: 1px solid var(--border); }
+  .cal-table td { border: 1px solid var(--border); padding: 3px; vertical-align: top; height: 56px; }
+  .cal-table td:hover { background: var(--bg2); }
+  .dn { font-size: 11px; color: var(--text2); margin-bottom: 2px; font-weight: 500; }
+  .sc { font-size: 9px; padding: 1px 4px; border-radius: 3px; margin-bottom: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .sD { background: var(--day-bg); color: var(--day-text); }
+  .sE { background: var(--eve-bg); color: var(--eve-text); }
+  .sN { background: var(--night-bg); color: var(--night-text); }
+  .sO { background: var(--off-bg); color: var(--off-text); }
+  .sun { color: #ef4444; }
+  .sat { color: #3b82f6; }
+
+  .summary-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .summary-table th { text-align: left; padding: 8px 10px; font-weight: 600; font-size: 11px; color: var(--text2); border-bottom: 2px solid var(--border); text-transform: uppercase; }
+  .summary-table td { padding: 6px 10px; border-bottom: 1px solid var(--border); }
+  .summary-table tr:hover { background: var(--bg2); }
+  .cnt { display: inline-block; padding: 2px 8px; border-radius: 4px; font-weight: 500; font-size: 11px; min-width: 28px; text-align: center; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 768px) { .two-col { grid-template-columns: 1fr; } }
+
+  .memo-input { width: 100%; font-size: 13px; padding: 8px 12px; border: 1px solid var(--border2); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-family: var(--font); }
+
+  .violation { animation: pulse 0.5s; border: 2px solid var(--danger) !important; }
+  @keyframes pulse { 0%,100%{ opacity:1 } 50%{ opacity:0.7 } }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>🏥 간호사 3교대 근무 스케줄러</h1>
+    <div class="header-sub" id="header-month"></div>
+  </div>
+</div>
+
+<div class="container">
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('global',this)">⚙️ 공통 조건</button>
+    <button class="tab" onclick="showTab('nurses',this)">👥 근무자 설정</button>
+    <button class="tab" onclick="showTab('schedule',this)">📅 스케줄</button>
+  </div>
+
+  <!-- 공통 조건 -->
+  <div id="tab-global" class="panel active">
+    <div class="card">
+      <div class="card-title">🔒 필수 조건 (위반 불가)</div>
+      <div class="setting-row">
+        <span class="setting-label">나이트는 한 번에 2일 연속 근무</span>
+        <span class="setting-fixed">고정</span>
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">나이트 2일 후 반드시 OFF 1일</span>
+        <span class="setting-fixed">고정</span>
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">최대 연속 근무일</span>
+        <div class="setting-ctrl">
+          <input type="range" min="3" max="7" value="5" id="g-maxcon" oninput="G.maxCon=+this.value;document.getElementById('g-maxcon-v').textContent=this.value+'일'" />
+          <span class="setting-val" id="g-maxcon-v">5일</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">👥 교대별 최소 인원</div>
+      <div class="setting-row">
+        <span class="setting-label">Day 최소 인원</span>
+        <div class="setting-ctrl">
+          <input type="range" min="3" max="20" value="10" id="g-minD" oninput="G.minD=+this.value;document.getElementById('g-minD-v').textContent=this.value+'명'" />
+          <span class="setting-val" id="g-minD-v">10명</span>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">Evening 최소 인원</span>
+        <div class="setting-ctrl">
+          <input type="range" min="3" max="20" value="10" id="g-minE" oninput="G.minE=+this.value;document.getElementById('g-minE-v').textContent=this.value+'명'" />
+          <span class="setting-val" id="g-minE-v">10명</span>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">Night 최소 인원</span>
+        <div class="setting-ctrl">
+          <input type="range" min="3" max="15" value="8" id="g-minN" oninput="G.minN=+this.value;document.getElementById('g-minN-v').textContent=this.value+'명'" />
+          <span class="setting-val" id="g-minN-v">8명</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🌙 나이트 배분</div>
+      <div class="setting-row">
+        <span class="setting-label">1인당 월 나이트 횟수 (기본값)</span>
+        <div class="setting-ctrl">
+          <input type="range" min="1" max="5" value="3" id="g-nightPP" oninput="G.nightPP=+this.value;document.getElementById('g-nightPP-v').textContent=this.value+'회 ('+this.value*2+'일)'" />
+          <span class="setting-val" id="g-nightPP-v">3회 (6일)</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 근무자 설정 -->
+  <div id="tab-nurses" class="panel">
+    <div class="stats-row">
+      <div class="stat"><div class="stat-label">총 근무자</div><div class="stat-val" id="s-total">0</div></div>
+      <div class="stat"><div class="stat-label">나이트 가능</div><div class="stat-val" id="s-night">0</div></div>
+      <div class="stat"><div class="stat-label">나이트 제외</div><div class="stat-val" id="s-nn">0</div></div>
+      <div class="stat"><div class="stat-label">Day 전용</div><div class="stat-val" id="s-do">0</div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">근무자 목록 — 클릭하여 개인 조건 설정</div>
+      <div id="nurse-list"></div>
+      <div class="add-bar">
+        <input id="nn" type="text" placeholder="이름 입력" onkeydown="if(event.key==='Enter')addNurse()" />
+        <button class="btn" onclick="addNurse()">+ 추가</button>
+      </div>
+    </div>
+
+    <div id="detail-wrap"></div>
+  </div>
+
+  <!-- 스케줄 -->
+  <div id="tab-schedule" class="panel">
+    <div class="cal-header">
+      <div class="cal-nav">
+        <button class="btn" onclick="chMo(-1)">◀</button>
+        <span class="cal-title" id="cal-title"></span>
+        <button class="btn" onclick="chMo(1)">▶</button>
+      </div>
+      <button class="btn btn-primary" onclick="generate()">▶ 자동 생성</button>
+    </div>
+
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--day-bg);border:1px solid var(--day-text)"></div> Day</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--eve-bg);border:1px solid var(--eve-text)"></div> Evening</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--night-bg);border:1px solid var(--night-text)"></div> Night</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--off-bg);border:1px solid var(--off-text)"></div> Off</div>
+    </div>
+
+    <div class="card" style="padding: 12px; overflow-x: auto;">
+      <div id="cal-wrap"></div>
+    </div>
+
+    <div id="sched-summary"></div>
+  </div>
+</div>
+
+<script>
+const G = { maxCon: 5, minD: 10, minE: 10, minN: 8, nightPP: 3 };
+let nurses = [];
+let selectedIdx = -1;
+let cY = new Date().getFullYear(), cM = new Date().getMonth();
+let sched = {};
+
+const $ = id => document.getElementById(id);
+
+const sampleNames = ['김민지','박지수','이수연','최유진','정혜원','한서윤','강다은','임하늘','윤채원','조민서','배수빈','신예진','홍지아','문서현','양하린','류은서','전소희','오다현','송지원','장미래','서연주','권나윤','남채영','허윤서','노지현','구하은','황보영','안서연','유지민','손하영'];
+
+function initNurses() {
+  nurses = sampleNames.map(name => ({
+    name, nightOk: true, dayOnly: false, monthOff: 8,
+    unavail: [], offReq: [], maxNight: G.nightPP, memo: ''
+  }));
+}
+initNurses();
+
+function updateHeaderMonth() {
+  const m = ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+  $('header-month').textContent = `${cY}년 ${m[cM]} 스케줄`;
+}
+updateHeaderMonth();
+
+function showTab(name, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  $('tab-' + name).classList.add('active');
+  if (name === 'nurses') { renderNurses(); selectedIdx = -1; $('detail-wrap').innerHTML = ''; }
+  if (name === 'schedule') renderCal();
+}
+
+function renderNurses() {
+  const el = $('nurse-list');
+  el.innerHTML = nurses.map((n, i) => {
+    const initials = n.name.length >= 2 ? n.name.slice(-2) : n.name;
+    const meta = [];
+    if (!n.nightOk && !n.dayOnly) meta.push('나이트 제외');
+    if (n.dayOnly) meta.push('Day 전용');
+    meta.push('OFF ' + n.monthOff + '일');
+    if (n.offReq.length) meta.push('휴무신청 ' + n.offReq.length + '건');
+    if (n.unavail.length) meta.push('불가일 ' + n.unavail.length + '건');
+    if (n.memo) meta.push('📝 ' + n.memo);
+    const bc = n.dayOnly ? 'badge-do' : !n.nightOk ? 'badge-nn' : 'badge-all';
+    const bl = n.dayOnly ? 'Day 전용' : !n.nightOk ? '나이트 제외' : '전체 교대';
+    return `<div class="nurse-item ${selectedIdx === i ? 'selected' : ''}" onclick="selectNurse(${i})">
+      <div class="nurse-avatar">${initials}</div>
+      <div class="nurse-info"><div class="nurse-name">${n.name}</div><div class="nurse-meta">${meta.join(' · ')}</div></div>
+      <div class="nurse-badges"><span class="badge ${bc}">${bl}</span></div>
+      <button class="rm-btn" onclick="event.stopPropagation();removeNurse(${i})" title="삭제">✕</button>
+    </div>`;
+  }).join('');
+  $('s-total').textContent = nurses.length;
+  $('s-night').textContent = nurses.filter(n => n.nightOk && !n.dayOnly).length;
+  $('s-nn').textContent = nurses.filter(n => !n.nightOk && !n.dayOnly).length;
+  $('s-do').textContent = nurses.filter(n => n.dayOnly).length;
+}
+
+function addNurse() {
+  const name = $('nn').value.trim();
+  if (!name) return;
+  nurses.push({ name, nightOk: true, dayOnly: false, monthOff: 8, unavail: [], offReq: [], maxNight: G.nightPP, memo: '' });
+  $('nn').value = '';
+  renderNurses();
+}
+
+function removeNurse(i) {
+  if (selectedIdx === i) { selectedIdx = -1; $('detail-wrap').innerHTML = ''; }
+  else if (selectedIdx > i) { selectedIdx--; }
+  nurses.splice(i, 1);
+  renderNurses();
+}
+
+function selectNurse(i) {
+  selectedIdx = i;
+  renderNurses();
+  renderDetail();
+}
+
+function renderDetail() {
+  const n = nurses[selectedIdx];
+  if (!n) { $('detail-wrap').innerHTML = ''; return; }
+
+  const unavailTags = n.unavail.length
+    ? n.unavail.map((d, j) => `<span class="tag">${d}<button onclick="rmUnavail(${j})">✕</button></span>`).join('')
+    : '<span style="font-size:13px;color:var(--text3)">없음</span>';
+  const offTags = n.offReq.length
+    ? n.offReq.map((d, j) => `<span class="tag">${d}<button onclick="rmOff(${j})">✕</button></span>`).join('')
+    : '<span style="font-size:13px;color:var(--text3)">없음</span>';
+
+  $('detail-wrap').innerHTML = `
+  <div class="detail-panel">
+    <div class="dp-header">
+      <div class="dp-title">⚙️ ${n.name} — 개인 조건</div>
+      <button class="dp-close" onclick="selectedIdx=-1;$('detail-wrap').innerHTML='';renderNurses()">✕</button>
+    </div>
+
+    <div class="two-col">
+      <div>
+        <div class="dp-section">
+          <div class="dp-label">근무 유형</div>
+          <div class="setting-row"><span class="setting-label">나이트 가능</span>
+            <button class="toggle ${n.nightOk && !n.dayOnly ? 'on' : ''}" onclick="nurses[${selectedIdx}].nightOk=!nurses[${selectedIdx}].nightOk;if(nurses[${selectedIdx}].nightOk)nurses[${selectedIdx}].dayOnly=false;renderDetail();renderNurses()"></button>
+          </div>
+          <div class="setting-row"><span class="setting-label">Day 전용 (D/OFF만)</span>
+            <button class="toggle ${n.dayOnly ? 'on' : ''}" onclick="nurses[${selectedIdx}].dayOnly=!nurses[${selectedIdx}].dayOnly;if(nurses[${selectedIdx}].dayOnly)nurses[${selectedIdx}].nightOk=false;renderDetail();renderNurses()"></button>
+          </div>
+        </div>
+
+        <div class="dp-section">
+          <div class="dp-label">이번 달 수치</div>
+          <div class="setting-row"><span class="setting-label">월 OFF 일수</span>
+            <div class="setting-ctrl"><input type="range" min="4" max="15" value="${n.monthOff}" oninput="nurses[${selectedIdx}].monthOff=+this.value;this.nextElementSibling.textContent=this.value+'일';renderNurses()" /><span class="setting-val">${n.monthOff}일</span></div>
+          </div>
+          <div class="setting-row"><span class="setting-label">나이트 최대</span>
+            <div class="setting-ctrl"><input type="range" min="0" max="6" value="${n.maxNight}" oninput="nurses[${selectedIdx}].maxNight=+this.value;this.nextElementSibling.textContent=this.value+'회'" /><span class="setting-val">${n.maxNight}회</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="dp-section">
+          <div class="dp-label">근무 불가일</div>
+          <div style="display:flex;flex-wrap:wrap">${unavailTags}</div>
+          <div class="date-add"><input type="date" id="ua-date" /><button class="btn" onclick="addUnavail()">+ 추가</button></div>
+        </div>
+
+        <div class="dp-section">
+          <div class="dp-label">OFF 희망일 (가능한 반영)</div>
+          <div style="display:flex;flex-wrap:wrap">${offTags}</div>
+          <div class="date-add"><input type="date" id="or-date" /><button class="btn" onclick="addOff()">+ 추가</button></div>
+        </div>
+
+        <div class="dp-section">
+          <div class="dp-label">메모</div>
+          <input class="memo-input" type="text" value="${n.memo}" placeholder="특이사항 입력" oninput="nurses[${selectedIdx}].memo=this.value;renderNurses()" />
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function addUnavail() {
+  const v = $('ua-date').value; if (!v) return;
+  nurses[selectedIdx].unavail.push(v);
+  renderDetail(); renderNurses();
+}
+function rmUnavail(j) { nurses[selectedIdx].unavail.splice(j, 1); renderDetail(); renderNurses(); }
+function addOff() {
+  const v = $('or-date').value; if (!v) return;
+  nurses[selectedIdx].offReq.push(v);
+  renderDetail(); renderNurses();
+}
+function rmOff(j) { nurses[selectedIdx].offReq.splice(j, 1); renderDetail(); renderNurses(); }
+
+function chMo(d) { cM += d; if (cM > 11) { cM = 0; cY++; } if (cM < 0) { cM = 11; cY--; } updateHeaderMonth(); renderCal(); }
+function daysIn(y, m) { return new Date(y, m + 1, 0).getDate(); }
+function dayOfWeek(y, m, d) { return new Date(y, m, d).getDay(); }
+
+function renderCal() {
+  const mName = ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+  $('cal-title').textContent = `${cY}년 ${mName[cM]}`;
+  const days = daysIn(cY, cM), fd = dayOfWeek(cY, cM, 1);
+  const wk = ['일','월','화','수','목','금','토'];
+  let h = '<table class="cal-table"><thead><tr>';
+  wk.forEach((w, i) => { h += `<th class="${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${w}</th>`; });
+  h += '</tr></thead><tbody><tr>';
+  let col = 0;
+  for (let i = 0; i < fd; i++) { h += '<td></td>'; col++; }
+  for (let d = 1; d <= days; d++) {
+    const dw = dayOfWeek(cY, cM, d);
+    const cls = dw === 0 ? 'sun' : dw === 6 ? 'sat' : '';
+    const key = `${cY}-${cM}-${d}`;
+    const shifts = sched[key] || [];
+    const shown = shifts.slice(0, 4);
+    const more = shifts.length > 4 ? `<div style="font-size:9px;color:var(--text3)">+${shifts.length - 4}명</div>` : '';
+    h += `<td><div class="dn ${cls}">${d}</div>${shown.map(s => `<div class="sc s${s.t}" title="${s.n}">${s.n}</div>`).join('')}${more}</td>`;
+    col++;
+    if (col % 7 === 0 && d < days) h += '</tr><tr>';
+  }
+  const rem = 7 - col % 7;
+  if (rem < 7) for (let i = 0; i < rem; i++) h += '<td></td>';
+  h += '</tr></tbody></table>';
+  $('cal-wrap').innerHTML = h;
+}
+
+function generate() {
+  if (!nurses.length) { alert('근무자를 먼저 추가해주세요.'); return; }
+  sched = {};
+  const days = daysIn(cY, cM);
+
+  const state = nurses.map(n => ({
+    name: n.name,
+    nightOk: n.nightOk && !n.dayOnly,
+    dayOnly: n.dayOnly,
+    eveOk: !n.dayOnly,
+    monthOff: n.monthOff,
+    maxNight: n.maxNight,
+    unavail: new Set(n.unavail.map(d => { const parts = d.split('-'); return +parts[2]; })),
+    offReq: new Set(n.offReq.map(d => { const parts = d.split('-'); return +parts[2]; })),
+    nightCount: 0,
+    consecWork: 0,
+    inNightBlock: 0,
+    offCount: 0,
+    schedule: {}
+  }));
+
+  for (let d = 1; d <= days; d++) {
+    const key = `${cY}-${cM}-${d}`;
+    sched[key] = [];
+
+    state.forEach(s => {
+      if (s.schedule[d]) return;
+
+      if (s.inNightBlock === 2) {
+        s.schedule[d] = 'O'; s.inNightBlock = 0; s.consecWork = 0; s.offCount++;
+        return;
+      }
+      if (s.inNightBlock === 1) {
+        s.schedule[d] = 'N'; s.inNightBlock = 2; s.consecWork++; s.nightCount++;
+        return;
+      }
+
+      if (s.unavail.has(d)) {
+        s.schedule[d] = 'O'; s.consecWork = 0; s.offCount++;
+        return;
+      }
+      if (s.offReq.has(d)) {
+        s.schedule[d] = 'O'; s.consecWork = 0; s.offCount++;
+        return;
+      }
+
+      if (s.consecWork >= G.maxCon) {
+        s.schedule[d] = 'O'; s.consecWork = 0; s.offCount++;
+        return;
+      }
+
+      const remainDays = days - d + 1;
+      const remainOff = s.monthOff - s.offCount;
+      if (remainOff > 0 && remainOff >= remainDays * 0.8) {
+        s.schedule[d] = 'O'; s.consecWork = 0; s.offCount++;
+        return;
+      }
+
+      const r = Math.random();
+      const offProb = Math.max(0, (s.monthOff - s.offCount) / Math.max(1, remainDays));
+
+      if (r < offProb) {
+        s.schedule[d] = 'O'; s.consecWork = 0; s.offCount++;
+      } else if (s.dayOnly) {
+        s.schedule[d] = 'D'; s.consecWork++;
+      } else if (s.nightOk && s.nightCount < s.maxNight && d <= days - 2 && r > 0.78) {
+        s.schedule[d] = 'N'; s.inNightBlock = 1; s.consecWork++; s.nightCount++;
+        if (d + 1 <= days) s.schedule[d + 1] = 'N';
+        if (d + 2 <= days) s.schedule[d + 2] = 'O';
+      } else if (s.eveOk && r > 0.45) {
+        s.schedule[d] = 'E'; s.consecWork++;
+      } else {
+        s.schedule[d] = 'D'; s.consecWork++;
+      }
+    });
+
+    state.forEach(s => {
+      const t = s.schedule[d] || 'D';
+      sched[key].push({ n: s.name, t });
+    });
+  }
+
+  renderCal();
+  renderSummary(state, days);
+}
+
+function renderSummary(state, days) {
+  let html = '<div class="card" style="margin-top:16px"><div class="card-title">📊 생성 결과 요약</div>';
+  html += '<div style="overflow-x:auto"><table class="summary-table">';
+  html += '<thead><tr><th>이름</th><th style="text-align:center">Day</th><th style="text-align:center">Eve</th><th style="text-align:center">Night</th><th style="text-align:center">Off</th><th style="text-align:center">합계</th></tr></thead><tbody>';
+  state.forEach(s => {
+    let dc = 0, ec = 0, nc = 0, oc = 0;
+    for (let d = 1; d <= days; d++) {
+      const v = s.schedule[d];
+      if (v === 'D') dc++; else if (v === 'E') ec++; else if (v === 'N') nc++; else oc++;
+    }
+    html += `<tr>
+      <td style="font-weight:500">${s.name}</td>
+      <td style="text-align:center"><span class="cnt sD">${dc}</span></td>
+      <td style="text-align:center"><span class="cnt sE">${ec}</span></td>
+      <td style="text-align:center"><span class="cnt sN">${nc}</span></td>
+      <td style="text-align:center"><span class="cnt sO">${oc}</span></td>
+      <td style="text-align:center;font-weight:500">${days}</td>
+    </tr>`;
+  });
+  html += '</tbody></table></div></div>';
+  $('sched-summary').innerHTML = html;
+}
+
+renderNurses();
+renderCal();
+</script>
+</body>
+</html>
